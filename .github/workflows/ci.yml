@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash # runs with -eo pipefail
+
+jobs:
+  ui-tests:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+      DEVICE_TYPE: com.apple.CoreSimulator.SimDeviceType.iPhone-16
+    steps:
+      - name: Create an iPhone 16 on iOS 27.2
+        run: |
+          # The runner has two iOS 27.2 runtimes; one may not support the iPhone 16.
+          runtime=$(xcrun simctl list runtimes -j | jq -r --arg device "$DEVICE_TYPE" \
+            'first(.runtimes[] | select(.platform == "iOS" and .version == "27.2" and .isAvailable
+              and any(.supportedDeviceTypes[]?; .identifier == $device))).identifier')
+          if [ -z "$runtime" ]; then
+            echo "::error::No available iOS 27.2 simulator runtime supports the iPhone 16"
+            xcrun simctl list runtimes
+            exit 1
+          fi
+          udid=$(xcrun simctl create "iPhone 16" "$DEVICE_TYPE" "$runtime")
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+
+      - name: Boot it
+        timeout-minutes: 10
+        run: |
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID"
