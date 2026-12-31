@@ -1,0 +1,2 @@
+// Local.xcconfig is git-ignored and sets DEVELOPMENT_TEAM. The build works without it.
+#include? "Local.xcconfig"

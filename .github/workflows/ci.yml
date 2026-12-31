@@ -1,0 +1,85 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+defaults:
+  run:
+    shell: bash # runs with -eo pipefail
+
+env:
+  DEVELOPER_DIR: /Applications/Xcode_27.2.app/Contents/Developer
+
+jobs:
+  checks:
+    runs-on: xcode-27
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install SwiftLint 0.65.0
+        run: |
+          zip="$RUNNER_TEMP/swiftlint.zip"
+          curl -sSfL --retry 3 -o "$zip" \
+            https://github.com/realm/SwiftLint/releases/download/0.65.0/portable_swiftlint.zip
+          echo "d6cb0aa7a2f5f1ef306fc9e37bcb54dc9a26facc8f7784ac0c3dd3eccf5c6ba6  $zip" | shasum -a 256 -c -
+          unzip -q "$zip" -d "$RUNNER_TEMP/swiftlint"
+          echo "$RUNNER_TEMP/swiftlint" >> "$GITHUB_PATH"
+
+      - run: scripts/check.sh
+
+  ui-tests:
+    runs-on: xcode-27
+    timeout-minutes: 20
+    env:
+      DEVICE_TYPE: com.apple.CoreSimulator.SimDeviceType.iPhone-16
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Install XcodeGen 2.49.1
+        run: |
+          zip="$RUNNER_TEMP/xcodegen.zip"
+          curl -sSfL --retry 3 -o "$zip" \
+            https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          echo "85a9fc411a8d0c1679093b9cd56f6cc4d6b360758eb8a0819cc730e10730f63b  $zip" | shasum -a 256 -c -
+          unzip -q "$zip" -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
+
+      - name: Create an iPhone 16 on iOS 27.2
+        run: |
+          # The runner has two iOS 27.2 runtimes; one may not support the iPhone 16.
+          runtime=$(xcrun simctl list runtimes -j | jq -r --arg device "$DEVICE_TYPE" \
+            'first(.runtimes[] | select(.platform == "iOS" and .version == "27.2" and .isAvailable
+              and any(.supportedDeviceTypes[]?; .identifier == $device))).identifier')
+          if [ -z "$runtime" ]; then
+            echo "::error::No available iOS 27.2 simulator runtime supports the iPhone 16"
+            xcrun simctl list runtimes
+            exit 1
+          fi
+          udid=$(xcrun simctl create "iPhone 16" "$DEVICE_TYPE" "$runtime")
+          echo "UDID=$udid" >> "$GITHUB_ENV"
+
+      - name: Boot it
+        timeout-minutes: 10
+        run: |
+          xcrun simctl boot "$UDID"
+          xcrun simctl bootstatus "$UDID"
+
+      - name: Run the UI tests
+        run: |
+          xcodegen generate --spec App/project.yml
+          xcodebuild test -project App/Lectionary.xcodeproj -scheme Lectionary \
+            -destination "id=$UDID"
