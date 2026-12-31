@@ -1,0 +1,22 @@
+# Planning and private notes
+/ideas.md
+/docs/
+/scratch/
+/CLAUDE.md
+
+# Never commit: copyrighted references
+*.pdf
+
+# Build products and signing
+.DS_Store
+.build/
+DerivedData/
+*.xcodeproj/
+*.xcresult
+xcuserdata/
+*.mobileprovision
+*.p12
+*.p8
+*.cer
+Local.xcconfig
+.env*
