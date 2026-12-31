@@ -1,0 +1,9 @@
+included:
+  - LectionaryCore/Package.swift
+  - LectionaryCore/Sources
+  - LectionaryCore/Tests
+  - App
+
+# swift-format requires trailing commas in multiline collections.
+trailing_comma:
+  mandatory_comma: true

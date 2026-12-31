@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+# Git's variables for this repository must not leak into the tools.
+unset $(git rev-parse --local-env-vars)
+
+# Mutation testing reads the working tree, so it must match what is being pushed.
+dirty=$(git -C "$root" status --porcelain --untracked-files=normal)
+if [[ -n $dirty ]]; then
+    echo "pre-push: commit or stash your changes first" >&2
+    exit 1
+fi
+head=$(git -C "$root" rev-parse HEAD)
+while read -r _ sha _; do
+    [[ $sha =~ ^0+$ ]] && continue # deleting a remote branch
+    if [[ $(git -C "$root" rev-parse "$sha^{commit}") != "$head" ]]; then
+        echo "pre-push: check out the branch you are pushing first" >&2
+        exit 1
+    fi
+done
+
+# An Intel git would otherwise run the tools under Rosetta, where the tests can't load.
+exec arch -arm64 /bin/bash "$root/scripts/mutate.sh"

@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+set -euo pipefail
+root=$(git rev-parse --show-toplevel)
+# Git's variables for this repository must not leak into the tools.
+unset $(git rev-parse --local-env-vars)
+# An Intel git would otherwise run the tools under Rosetta, where the tests can't load.
+exec arch -arm64 /bin/bash "$root/scripts/check.sh"

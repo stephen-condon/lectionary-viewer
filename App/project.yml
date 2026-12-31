@@ -1,0 +1,45 @@
+name: Lectionary
+options:
+  deploymentTarget:
+    iOS: "27.0"
+configFiles:
+  Debug: Config.xcconfig
+  Release: Config.xcconfig
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    CODE_SIGN_STYLE: Automatic
+    GENERATE_INFOPLIST_FILE: YES
+packages:
+  LectionaryCore:
+    path: ../LectionaryCore
+targets:
+  Lectionary:
+    type: application
+    platform: iOS
+    sources: [Sources]
+    dependencies:
+      - package: LectionaryCore
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.stephen-condon.lectionary-viewer
+        TARGETED_DEVICE_FAMILY: "1" # XcodeGen's target preset is "1,2"
+        INFOPLIST_KEY_CFBundleDisplayName: Lectionary
+        INFOPLIST_KEY_UILaunchScreen_Generation: YES
+  LectionaryUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies:
+      - target: Lectionary
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: io.github.stephen-condon.lectionary-viewer.uitests
+        TARGETED_DEVICE_FAMILY: "1" # XcodeGen's target preset is "1,2"
+schemes:
+  Lectionary:
+    build:
+      targets:
+        Lectionary: all
+    test:
+      targets: [LectionaryUITests]
